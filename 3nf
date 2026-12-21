@@ -1,0 +1,70 @@
+CREATE TABLE patients (
+    patient_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    oms_policy VARCHAR(20) UNIQUE,
+    full_name VARCHAR(150) NOT NULL,
+    birth_date DATE NOT NULL,
+    gender CHAR(1) NOT NULL CHECK (gender IN ('М', 'Ж')),
+    phone VARCHAR(20),
+    address TEXT
+);
+COMMENT ON TABLE patients IS 'Справочник пациентов, зарегистрированных в системе';
+
+
+CREATE TABLE medical_staff (
+    staff_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tab_number VARCHAR(20) UNIQUE NOT NULL,              
+    full_name VARCHAR(150) NOT NULL,
+    position VARCHAR(100) NOT NULL,
+    department VARCHAR(100) NOT NULL,
+    phone VARCHAR(20)
+);
+COMMENT ON TABLE medical_staff IS 'Справочник медицинского персонала';
+
+CREATE TABLE diagnoses (
+    diagnosis_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    mkb10_code VARCHAR(10) UNIQUE NOT NULL,
+    description TEXT NOT NULL
+);
+COMMENT ON TABLE diagnoses IS 'Справочник диагнозов';
+
+
+CREATE TABLE outcome_types (
+    outcome_type_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    outcome_name VARCHAR(100) UNIQUE NOT NULL
+);
+COMMENT ON TABLE outcome_types IS 'Справочник возможных исходов';
+
+
+
+
+CREATE TABLE admissions (
+    admission_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,    patient_id INT NOT NULL,
+    staff_id INT NOT NULL,
+    admission_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    arrival_type VARCHAR(50) NOT NULL CHECK (arrival_type IN ('Скорая помощь', 'Самообращение', 'Перевод из другой МО')),
+    triage_level INT CHECK (triage_level BETWEEN 1 AND 5),
+    initial_complaints TEXT,
+    outcome_type_id INT,
+    outcome_time TIMESTAMP,
+    CONSTRAINT fk_admission_patient FOREIGN KEY (patient_id) 
+        REFERENCES patients(patient_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_admission_staff FOREIGN KEY (staff_id) 
+        REFERENCES medical_staff(staff_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_admission_outcome FOREIGN KEY (outcome_type_id) 
+        REFERENCES outcome_types(outcome_type_id) ON DELETE SET NULL
+);
+COMMENT ON TABLE admissions IS 'Регистрация факта обращения пациента в приемный покой';
+
+CREATE TABLE admission_diagnoses (
+    admission_diagnosis_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    admission_id INT NOT NULL,
+    diagnosis_id INT NOT NULL,
+    diagnosis_type VARCHAR(50) NOT NULL CHECK (diagnosis_type IN ('Предварительный', 'Основной', 'Сопутствующий', 'Осложнение')),
+    diagnosis_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ad_diag_admission FOREIGN KEY (admission_id) 
+        REFERENCES admissions(admission_id) ON DELETE CASCADE,
+    CONSTRAINT fk_ad_diag_diagnosis FOREIGN KEY (diagnosis_id) 
+        REFERENCES diagnoses(diagnosis_id) ON DELETE RESTRICT,
+    CONSTRAINT uq_admission_diagnosis UNIQUE (admission_id, diagnosis_id, diagnosis_type)
+);
+COMMENT ON TABLE admission_diagnoses IS 'Детализация диагнозов, поставленных в рамках обращения';

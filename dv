@@ -1,0 +1,195 @@
+CREATE TABLE hub_patient (
+    patient_hk CHAR(32) NOT NULL,
+    patient_bk VARCHAR(20) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_hub_patient PRIMARY KEY (patient_hk),
+    CONSTRAINT uq_hub_patient_bk UNIQUE (patient_bk)
+);
+COMMENT ON TABLE hub_patient IS 'Хаб: Ключевая бизнес-сущность "Пациент"';
+
+CREATE TABLE hub_staff (
+    staff_hk CHAR(32) NOT NULL,
+    staff_bk VARCHAR(20) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_hub_staff PRIMARY KEY (staff_hk),
+    CONSTRAINT uq_hub_staff_bk UNIQUE (staff_bk)
+);
+COMMENT ON TABLE hub_staff IS 'Хаб: Ключевая бизнес-сущность "Медицинский персонал"';
+
+CREATE TABLE hub_admission (
+    admission_hk CHAR(32) NOT NULL,
+    admission_bk VARCHAR(50) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_hub_admission PRIMARY KEY (admission_hk),
+    CONSTRAINT uq_hub_admission_bk UNIQUE (admission_bk)
+);
+COMMENT ON TABLE hub_admission IS 'Хаб: Ключевая бизнес-сущность "Поступление в приемный покой"';
+
+CREATE TABLE hub_diagnosis (
+    diagnosis_hk CHAR(32) NOT NULL,
+    diagnosis_bk VARCHAR(10) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_hub_diagnosis PRIMARY KEY (diagnosis_hk),
+    CONSTRAINT uq_hub_diagnosis_bk UNIQUE (diagnosis_bk)
+);
+COMMENT ON TABLE hub_diagnosis IS 'Хаб: Ключевая бизнес-сущность "Диагноз"';
+
+CREATE TABLE hub_outcome_type (
+    outcome_type_hk CHAR(32) NOT NULL,
+    outcome_type_bk VARCHAR(100) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_hub_outcome_type PRIMARY KEY (outcome_type_hk),
+    CONSTRAINT uq_hub_outcome_type_bk UNIQUE (outcome_type_bk)
+);
+COMMENT ON TABLE hub_outcome_type IS 'Хаб: Ключевая бизнес-сущность "Тип исхода обращения"';
+
+
+CREATE TABLE link_patient_admission (
+    patient_admission_hk CHAR(32) NOT NULL,
+    patient_hk CHAR(32) NOT NULL,
+    admission_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_link_patient_admission PRIMARY KEY (patient_admission_hk),
+    CONSTRAINT fk_lpa_patient FOREIGN KEY (patient_hk) REFERENCES hub_patient(patient_hk),
+    CONSTRAINT fk_lpa_admission FOREIGN KEY (admission_hk) REFERENCES hub_admission(admission_hk),
+    CONSTRAINT uq_link_patient_admission UNIQUE (patient_hk, admission_hk)
+);
+COMMENT ON TABLE link_patient_admission IS 'Линк: Связь между пациентом и его поступлением';
+
+CREATE TABLE link_staff_admission (
+    staff_admission_hk CHAR(32) NOT NULL,
+    staff_hk CHAR(32) NOT NULL,
+    admission_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_link_staff_admission PRIMARY KEY (staff_admission_hk),
+    CONSTRAINT fk_lsa_staff FOREIGN KEY (staff_hk) REFERENCES hub_staff(staff_hk),
+    CONSTRAINT fk_lsa_admission FOREIGN KEY (admission_hk) REFERENCES hub_admission(admission_hk),
+    CONSTRAINT uq_link_staff_admission UNIQUE (staff_hk, admission_hk)
+);
+COMMENT ON TABLE link_staff_admission IS 'Линк: Связь между сотрудником и поступлением';
+
+CREATE TABLE link_admission_outcome (
+    admission_outcome_hk CHAR(32) NOT NULL,
+    admission_hk CHAR(32) NOT NULL,
+    outcome_type_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_link_admission_outcome PRIMARY KEY (admission_outcome_hk),
+    CONSTRAINT fk_lao_admission FOREIGN KEY (admission_hk) REFERENCES hub_admission(admission_hk),
+    CONSTRAINT fk_lao_outcome FOREIGN KEY (outcome_type_hk) REFERENCES hub_outcome_type(outcome_type_hk),
+    CONSTRAINT uq_link_admission_outcome UNIQUE (admission_hk, outcome_type_hk)
+);
+COMMENT ON TABLE link_admission_outcome IS 'Линк: Связь между поступлением и его исходом';
+
+CREATE TABLE link_admission_diagnosis (
+    admission_diagnosis_hk CHAR(32) NOT NULL,
+    admission_hk CHAR(32) NOT NULL,
+    diagnosis_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_link_admission_diagnosis PRIMARY KEY (admission_diagnosis_hk),
+    CONSTRAINT fk_lad_admission FOREIGN KEY (admission_hk) REFERENCES hub_admission(admission_hk),
+    CONSTRAINT fk_lad_diagnosis FOREIGN KEY (diagnosis_hk) REFERENCES hub_diagnosis(diagnosis_hk),
+    CONSTRAINT uq_link_admission_diagnosis UNIQUE (admission_hk, diagnosis_hk)
+);
+COMMENT ON TABLE link_admission_diagnosis IS 'Линк: Связь между поступлением и установленным диагнозом';
+
+
+CREATE TABLE sat_patient_details (
+    patient_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    birth_date DATE NOT NULL,
+    gender CHAR(1) NOT NULL CHECK (gender IN ('М', 'Ж')),
+    phone VARCHAR(20),
+    address TEXT,
+    CONSTRAINT pk_sat_patient_details PRIMARY KEY (patient_hk, load_dts),
+    CONSTRAINT fk_spd_patient FOREIGN KEY (patient_hk) REFERENCES hub_patient(patient_hk)
+);
+COMMENT ON TABLE sat_patient_details IS 'Сателлит: Описательные атрибуты пациента с историей изменений';
+
+CREATE TABLE sat_staff_details (
+    staff_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    position VARCHAR(100) NOT NULL,
+    department VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    CONSTRAINT pk_sat_staff_details PRIMARY KEY (staff_hk, load_dts),
+    CONSTRAINT fk_ssd_staff FOREIGN KEY (staff_hk) REFERENCES hub_staff(staff_hk)
+);
+COMMENT ON TABLE sat_staff_details IS 'Сателлит: Описательные атрибуты медицинского персонала';
+
+CREATE TABLE sat_admission_details (
+    admission_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    admission_time TIMESTAMP NOT NULL,
+    arrival_type VARCHAR(50) NOT NULL,
+    triage_level INT CHECK (triage_level BETWEEN 1 AND 5),
+    initial_complaints TEXT,
+    CONSTRAINT pk_sat_admission_details PRIMARY KEY (admission_hk, load_dts),
+    CONSTRAINT fk_sad_admission FOREIGN KEY (admission_hk) REFERENCES hub_admission(admission_hk)
+);
+COMMENT ON TABLE sat_admission_details IS 'Сателлит: Описательные атрибуты поступления в приемный покой';
+
+CREATE TABLE sat_diagnosis_details (
+    diagnosis_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    mkb10_code VARCHAR(10) NOT NULL,
+    description TEXT NOT NULL,
+    CONSTRAINT pk_sat_diagnosis_details PRIMARY KEY (diagnosis_hk, load_dts),
+    CONSTRAINT fk_sdd_diagnosis FOREIGN KEY (diagnosis_hk) REFERENCES hub_diagnosis(diagnosis_hk)
+);
+COMMENT ON TABLE sat_diagnosis_details IS 'Сателлит: Описание диагнозов по МКБ-10';
+
+CREATE TABLE sat_outcome_type_details (
+    outcome_type_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    outcome_name VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_sat_outcome_type_details PRIMARY KEY (outcome_type_hk, load_dts),
+    CONSTRAINT fk_sotd_outcome FOREIGN KEY (outcome_type_hk) REFERENCES hub_outcome_type(outcome_type_hk)
+);
+COMMENT ON TABLE sat_outcome_type_details IS 'Сателлит: Описание типов исходов обращения';
+
+CREATE TABLE sat_admission_outcome_details (
+    admission_outcome_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    outcome_time TIMESTAMP,
+    notes TEXT,
+    CONSTRAINT pk_sat_admission_outcome_details PRIMARY KEY (admission_outcome_hk, load_dts),
+    CONSTRAINT fk_saod_link FOREIGN KEY (admission_outcome_hk) 
+        REFERENCES link_admission_outcome(admission_outcome_hk)
+);
+COMMENT ON TABLE sat_admission_outcome_details IS 'Сателлит линка: Детали исхода конкретного поступления';
+
+CREATE TABLE sat_admission_diagnosis_details (
+    admission_diagnosis_hk CHAR(32) NOT NULL,
+    load_dts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(100) NOT NULL,
+    hash_diff CHAR(32) NOT NULL,
+    diagnosis_type VARCHAR(50) NOT NULL,
+    diagnosis_date TIMESTAMP NOT NULL,
+    CONSTRAINT pk_sat_admission_diagnosis_details PRIMARY KEY (admission_diagnosis_hk, load_dts),
+    CONSTRAINT fk_sadd_link FOREIGN KEY (admission_diagnosis_hk) 
+        REFERENCES link_admission_diagnosis(admission_diagnosis_hk)
+);
+COMMENT ON TABLE sat_admission_diagnosis_details IS 'Сателлит линка: Детали диагноза в рамках конкретного поступления';
